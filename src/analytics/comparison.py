@@ -7,6 +7,11 @@ Every series is a list of canonical rows (see docs/CONTRACT.md):
 Returns are expressed in percent (6.48 means +6.48 %).
 """
 
+import math
+import statistics
+
+TRADING_DAYS_PER_YEAR = 252
+
 
 def _check_not_empty(prices):
     """Raise a clear error when a series has no rows."""
@@ -83,12 +88,33 @@ def calculate_base_100(prices):
 
 
 def calculate_relative_performance(instrument_return, benchmark_return):
-    return 0.0
+    """Instrument return minus benchmark return, in percentage points."""
+    return instrument_return - benchmark_return
 
 
 def calculate_volatility(prices):
-    return 0.0
+    """Annualized volatility of the daily returns, in percent.
+
+    Sample standard deviation of the daily returns, multiplied by
+    sqrt(252) (number of trading days in a year). With fewer than
+    2 daily returns the volatility cannot be estimated: 0.0 is returned.
+    """
+    daily = [r["value"] for r in calculate_daily_returns(prices)]
+    if len(daily) < 2:
+        return 0.0
+    return statistics.stdev(daily) * math.sqrt(TRADING_DAYS_PER_YEAR)
 
 
 def calculate_max_drawdown(prices):
-    return 0.0
+    """Largest fall from a previous peak, in percent (0 or negative).
+
+    Example: -25.0 means the close fell 25 % below its highest past value.
+    """
+    _check_not_empty(prices)
+    peak = prices[0]["close"]
+    max_drawdown = 0.0
+    for row in prices:
+        peak = max(peak, row["close"])
+        drawdown = (row["close"] / peak - 1) * 100
+        max_drawdown = min(max_drawdown, drawdown)
+    return max_drawdown

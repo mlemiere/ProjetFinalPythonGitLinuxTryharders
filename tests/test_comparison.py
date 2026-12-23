@@ -1,10 +1,15 @@
+import math
+
 import pytest
 
 from src.analytics.comparison import (
     align_series,
     calculate_base_100,
     calculate_daily_returns,
+    calculate_max_drawdown,
     calculate_period_return,
+    calculate_relative_performance,
+    calculate_volatility,
 )
 
 
@@ -99,3 +104,67 @@ def test_calculate_base_100_starts_at_100():
 
     assert base[0] == {"date": "2026-01-02", "ticker": "SP500", "value": 100.0}
     assert base[1]["value"] == pytest.approx(102.0)
+
+
+#  calculate_relative_performance
+
+
+def test_calculate_relative_performance_is_a_difference_in_points():
+    assert calculate_relative_performance(6.48, 2.15) == pytest.approx(4.33)
+
+
+def test_calculate_relative_performance_can_be_negative():
+    assert calculate_relative_performance(-4.43, 6.64) == pytest.approx(-11.07)
+
+
+#  calculate_volatility
+
+
+def test_calculate_volatility_known_value():
+    prices = make_rows(
+        "BLK", [("2026-01-02", 100.0), ("2026-01-05", 110.0), ("2026-01-06", 99.0)]
+    )
+    # daily returns: +10 % and -10 %, sample std = sqrt(200)
+    expected = math.sqrt(200) * math.sqrt(252)
+    assert calculate_volatility(prices) == pytest.approx(expected)
+
+
+def test_calculate_volatility_constant_prices_is_zero():
+    prices = make_rows(
+        "BLK", [("2026-01-02", 50.0), ("2026-01-05", 50.0), ("2026-01-06", 50.0)]
+    )
+    assert calculate_volatility(prices) == pytest.approx(0.0)
+
+
+def test_calculate_volatility_too_few_prices_returns_zero():
+    prices = make_rows("BLK", [("2026-01-02", 50.0), ("2026-01-05", 55.0)])
+    assert calculate_volatility(prices) == 0.0
+
+
+#  calculate_max_drawdown
+
+
+def test_calculate_max_drawdown_known_value():
+    prices = make_rows(
+        "BLK",
+        [
+            ("2026-01-02", 100.0),
+            ("2026-01-05", 120.0),
+            ("2026-01-06", 90.0),
+            ("2026-01-07", 110.0),
+        ],
+    )
+    # peak 120, lowest close after it 90: 90 / 120 - 1 = -25 %
+    assert calculate_max_drawdown(prices) == pytest.approx(-25.0)
+
+
+def test_calculate_max_drawdown_rising_prices_is_zero():
+    prices = make_rows(
+        "BLK", [("2026-01-02", 100.0), ("2026-01-05", 105.0), ("2026-01-06", 110.0)]
+    )
+    assert calculate_max_drawdown(prices) == 0.0
+
+
+def test_calculate_max_drawdown_empty_raises():
+    with pytest.raises(ValueError):
+        calculate_max_drawdown([])
